@@ -346,7 +346,9 @@ function renderPath(ctx, root, state, go) {
   mdText(head, 'span', null, P.PR.ic + ' **' + P.PR.title + '** · étape ' + (P.cur.i + 1) + ' sur ' + P.lv.length);
   const bar = h(head, 'div', 'aa-lesson-progress aa-path-allbar'); h(bar, 'div', 'aa-lesson-fill').style.width = Math.round(100 * all) + '%';
   h(head, 'span', 'aa-muted aa-small', Math.round(100 * all) + ' % du programme');
-  const row = h(sec, 'div', 'aa-path-row aa-path-row10');
+  /* vue simple : les 10 étapes sont repliées, on voit seulement l'étape du moment */
+  const rowHost = simpleOn(ctx.settings) ? details(sec, '🗺 Voir les ' + P.lv.length + ' étapes du programme', state.pathOpen != null, 'aa-path-all') : sec;
+  const row = h(rowHost, 'div', 'aa-path-row aa-path-row10');
   const open = state.pathOpen != null && P.lv[state.pathOpen] ? state.pathOpen : P.cur.i;
   P.lv.forEach(x => {
     const c = h(row, 'button', 'aa-path-lv' + (x.done ? ' aa-path-done' : '') + (x === P.cur ? ' aa-path-cur' : '') + (x.i === open ? ' aa-on' : ''));

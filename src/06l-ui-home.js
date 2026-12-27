@@ -21,6 +21,10 @@ function renderHomeTab(ctx, root, state) {
   const head = h(root, 'div', 'aa-home-head');
   h(head, 'div', 'aa-muted aa-small aa-home-date', frDate(new Date()));
   h(head, 'h2', null, 'As-salāmu ʿalaykum');
+  { const sl = h(head, 'div', 'aa-muted aa-small aa-simple-line'); const on = simpleOn(ctx.settings);
+    sl.appendChild(document.createTextNode(on ? '🌱 Vue simple : seulement l\'essentiel. ' : 'Tout est affiché. '));
+    const a = h(sl, 'a', 'aa-link', on ? 'Tout afficher' : '🌱 Revenir à la vue simple');
+    a.addEventListener('click', ev => { ev.preventDefault(); ctx.settings.simple = !on; ctx.save(); ctx.refresh ? ctx.refresh() : go(); }); }
   const marks = []; const mark = k => marks.push([k, root.childNodes.length]);
   mark('today'); renderToday(ctx, root);
   mark('search'); renderHomeSearch(ctx, root, state);

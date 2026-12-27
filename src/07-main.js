@@ -48,6 +48,14 @@ const TAB_GROUPS = [
   ['dict', 'Dictionnaire', 'library', 'Chercher un mot ou analyser un texte', [['dict', 'Chercher un mot'], ['analyse', 'Analyser un texte']]],
   ['build', 'Atelier', 'blocks', 'Construire une phrase, jouer avec les voyelles', [['build', 'Construire une phrase'], ['signs', 'Changer les voyelles']]],
 ];
+/* 2.43 : vue simple (réglage « simple », activée par défaut) : on cache ce qui sert moins au début.
+ * Rien n'est supprimé : chaque page reste joignable par la recherche et les liens. */
+const SIMPLE_HIDE = ['build', 'signs', 'analyse', 'rules'];
+function simpleOn(S) { return !S || S.simple !== false; }
+function navGroups(S, cur) {
+  if (!simpleOn(S)) return TAB_GROUPS;
+  return TAB_GROUPS.map(g => [g[0], g[1], g[2], g[3], g[4].filter(t => !SIMPLE_HIDE.includes(t[0]) || t[0] === cur)]).filter(g => g[4].length);
+}
 function groupOf(tab) { return TAB_GROUPS.find(g => g[4].some(t => t[0] === tab)) || TAB_GROUPS[0]; }
 function tabLabel(tab) { const g = groupOf(tab); const t = g[4].find(x => x[0] === tab); return g[4].length > 1 && t ? g[1] + ' › ' + t[1] : g[1]; }
 
@@ -188,8 +196,9 @@ class AtelierView extends ItemView {
     this.contentEl.classList.toggle('aa-ui-l', this.plugin.settings.uiSize === 'grand');
     this.contentEl.classList.toggle('aa-ui-xl', this.plugin.settings.uiSize === 'tres-grand');
     this.contentEl.style.setProperty('--aa-ar-size', (this.plugin.settings.arSize || 30) + 'px');
-    const cur = groupOf(this.tab);
-    TAB_GROUPS.forEach(([gid, label, icon, title, subs]) => {
+    const G = navGroups(this.plugin.settings, this.tab);
+    const cur = G.find(g => g[4].some(t => t[0] === this.tab)) || groupOf(this.tab);
+    G.forEach(([gid, label, icon, title, subs]) => {
       const on = this.tab !== 'settings' && cur[0] === gid;
       const b = h(this.nav, 'button', 'aa-tab' + (on ? ' aa-on' : ''));
       if (typeof setIcon === 'function') { try { setIcon(h(b, 'span', 'aa-tab-ic'), icon); } catch (e) { /* */ } }
@@ -269,6 +278,8 @@ function fillSettings(el, plugin, inObsidian, ctx) {
     if (inObsidian) h(el, 'h2', null, 'Atelier arabe');
     h(el, 'p', null, 'Toutes les données (Coran, traductions, analyse grammaticale) sont dans le dossier du plugin. Rien de ce que tu fais n\'est envoyé sur internet. Seul le son (si « Son en ligne » est activé) est téléchargé quand tu appuies sur ▶ ou 🔊.');
     const p = plugin; const s = p.settings;
+    new Setting(el).setName('🌱 Vue simple').setDesc('Pour débuter : l\'Accueil ne montre que l\'essentiel, et l\'Atelier, l\'analyse de texte et les règles ne sont plus dans le menu (on les retrouve par la recherche et les liens). Coupe-la pour tout voir.')
+      .addToggle(t => t.setValue(simpleOn(s)).onChange(async v => { s.simple = v; await p.saveSettings(); p.refreshViews && p.refreshViews(); }));
     h(el, 'h3', 'aa-set-h', 'Lecture du Coran');
     new Setting(el).setName('Translittération').setDesc('Savante (ā, ū, sh, j) ou « à la française » (ou, ch, dj).')
       .addDropdown(d => d.addOption('sci', 'savante : al-ḥamdu, shukr').addOption('fr', 'à la française : al-ḥamdou, choukr').setValue(s.style).onChange(async v => { s.style = v; await p.saveSettings(); }));

@@ -66,6 +66,7 @@ function renderQuranTab(ctx, root, state) {
   if (state.hifz) { renderHifz(ctx, root, state, () => { state.hifz = null; renderQuranTab(ctx, root, state); }).catch(e => h(root, 'p', 'aa-warn', 'Erreur : ' + e.message)); return; }
   if (state.bmView) { renderBookmarksPage(ctx, root, state, () => { state.bmView = false; renderQuranTab(ctx, root, state); }); return; }
   if (state.juzView) { renderJuz(ctx, root, state, () => { state.juzView = false; renderQuranTab(ctx, root, state); }); return; }
+  if (state.warsh) { renderWarsh(ctx, root, state, () => { state.warsh = false; renderQuranTab(ctx, root, state); }); return; }
   const data = ctx.data;
   const PAGE = 20;
   /* petit écran (iPhone) : une barre compacte, le reste se replie pour que le texte commence tout de suite */
@@ -103,9 +104,9 @@ function renderQuranTab(ctx, root, state) {
     const opts = []; for (let p = 0; p < pages; p++) opts.push([p, (p * PAGE + 1) + '–' + Math.min(nV, (p + 1) * PAGE)]);
     selectEl(f2, opts, state.page, v => { state.page = +v; state.focus = 0; renderQuranTab(ctx, root, state); });
   }
-  const opt = h(bar, 'details', 'aa-qopts' + (small ? '' : ' aa-qopts-wide')); opt.open = !small || !!state.optsOpen;
+  const opt = h(bar, 'details', 'aa-qopts' + (small || simpleOn(ctx.settings) ? '' : ' aa-qopts-wide')); opt.open = state.optsOpen != null ? state.optsOpen : !small && !simpleOn(ctx.settings);
   h(opt, 'summary', null, small ? '⚙ Son et affichage' : (ctx.settings.audio !== false ? '🔊 Son et ' : '') + 'options d\'affichage');
-  opt.addEventListener('toggle', () => { if (small) state.optsOpen = opt.open; });
+  opt.addEventListener('toggle', () => { if (small || simpleOn(ctx.settings)) state.optsOpen = opt.open; });
   if (ctx.settings.audio !== false) renderReciteBar(ctx, root, opt, state, nV);
   if (small) { const fo = field(opt, 'Ordre des sourates'); fo.classList.add('aa-qorder'); orderSel(fo); }
   const tg = h(opt, 'div', 'aa-toggles');
@@ -116,20 +117,26 @@ function renderQuranTab(ctx, root, state) {
   if (small) opt.parentNode.insertBefore(quick2, opt);
   btn(quick2, small ? '⤢' : '⤢ Lecture', () => setReading(root.closest('.aa-root') || root, true, ctx), 'aa-btn-quiet').title = 'Plein écran : seulement le texte (Échap ou ✕ pour sortir)';
   btn(quick2, small ? '🧠' : '🧠 Par cœur', () => { state.hifz = { s: state.surah, v: Math.max(1, state.focus || (ctx.settings.lastSurah === state.surah ? ctx.settings.lastVerse : 1) || 1), level: 0 }; renderQuranTab(ctx, root, state); }, 'aa-btn-quiet').title = 'Apprendre par cœur, verset par verset ou toute la sourate';
+  const simple = simpleOn(ctx.settings);
+  const moreBox = simple ? details(opt, '➕ Plus d\'outils et d\'options', !!state.moreOpen, 'aa-qmore-tools') : null;
+  if (moreBox) moreBox.addEventListener('toggle', () => { state.moreOpen = moreBox.open; });
+  const quick3 = moreBox ? h(moreBox, 'div', 'aa-actions aa-quick') : quick2;
   const jNow = juzOf(state.surah, Math.max(1, state.focus || (state.page || 0) * PAGE + 1));
-  btn(quick2, (small ? '📚 ' : '📚 Partie ') + jNow, () => { state.juzView = true; renderQuranTab(ctx, root, state); try { root.closest('.aa-root').scrollTop = 0; } catch (e) { /* */ } }, 'aa-btn-quiet aa-juz-chip').title = 'Tu es dans la partie ' + jNow + ' sur 30. Toucher : les 30 parties, ton plan de lecture et ton tour du Coran';
-  btn(quick2, small ? '🖨' : '🖨 Imprimer', () => { const nV = ctx.data.surahInfo(state.surah)[5]; const f = (state.page || 0) * 20 + 1; openPrintDialog(ctx, state.surah, ctx.settings.scrollAll ? null : { from: f, to: Math.min(nV, f + 19) }); }, 'aa-btn-quiet').title = 'Imprimer ou exporter la sourate en PDF ou en images (A4 ou A5)';
+  btn(quick3, (small && !moreBox ? '📚 ' : '📚 Partie ') + jNow, () => { state.juzView = true; renderQuranTab(ctx, root, state); try { root.closest('.aa-root').scrollTop = 0; } catch (e) { /* */ } }, 'aa-btn-quiet aa-juz-chip').title = 'Tu es dans la partie ' + jNow + ' sur 30. Toucher : les 30 parties, ton plan de lecture et ton tour du Coran';
+  btn(quick3, small && !moreBox ? '🖨' : '🖨 Imprimer', () => { const nV = ctx.data.surahInfo(state.surah)[5]; const f = (state.page || 0) * 20 + 1; openPrintDialog(ctx, state.surah, ctx.settings.scrollAll ? null : { from: f, to: Math.min(nV, f + 19) }); }, 'aa-btn-quiet').title = 'Imprimer ou exporter la sourate en PDF ou en images (A4 ou A5)';
+  btn(quick2, small ? 'ورش' : '📗 Warsh', () => { state.warsh = true; renderQuranTab(ctx, root, state); try { root.closest('.aa-root').scrollTop = 0; } catch (e) { /* */ } }, 'aa-btn-quiet').title = 'Lire cette sourate en Warsh, la lecture du Maroc';
   btn(quick2, small ? '🔎' : '🔎 Chercher', () => { state.searchOpen = !state.searchOpen; renderQuranTab(ctx, root, state); }, 'aa-btn-quiet' + (state.searchOpen ? ' aa-on' : '')).title = 'Chercher un mot dans tout le Coran';
+  const tg2 = moreBox ? h(moreBox, 'div', 'aa-toggles') : tg;
   checkbox(tg, 'translittération', ctx.settings.showTr, v => { ctx.settings.showTr = v; ctx.save(); renderQuranTab(ctx, root, state); });
   checkbox(tg, 'français', ctx.settings.showFr, v => { ctx.settings.showFr = v; ctx.save(); renderQuranTab(ctx, root, state); });
   checkbox(tg, 'couleurs des mots', ctx.settings.wordColors !== false, v => { ctx.settings.wordColors = v; ctx.save(); const r = root.closest && root.closest('.aa-root'); if (r) r.classList.toggle('aa-nocolor', !v); });
   checkbox(tg, '🎨 prononciation', !!ctx.settings.tajwid, v => { ctx.settings.tajwid = v; ctx.save(); renderQuranTab(ctx, root, state); });
-  checkbox(tg, 'sans voyelles', !!ctx.settings.noVowels, v => { ctx.settings.noVowels = v; ctx.save(); renderQuranTab(ctx, root, state); });
-  checkbox(tg, '📜 toute la sourate en continu', all, v => { ctx.settings.scrollAll = v; ctx.save(); state.focus = 0; state.resume = ctx.settings.lastSurah === state.surah ? ctx.settings.lastVerse : 0; renderQuranTab(ctx, root, state); });
+  checkbox(tg2, 'sans voyelles', !!ctx.settings.noVowels, v => { ctx.settings.noVowels = v; ctx.save(); renderQuranTab(ctx, root, state); });
+  checkbox(tg2, '📜 toute la sourate en continu', all, v => { ctx.settings.scrollAll = v; ctx.save(); state.focus = 0; state.resume = ctx.settings.lastSurah === state.surah ? ctx.settings.lastVerse : 0; renderQuranTab(ctx, root, state); });
   checkbox(tg, '✨ suivre le mot récité', ctx.settings.followWords !== false, v => { ctx.settings.followWords = v; AUDIO.follow = v; ctx.save(); });
-  checkbox(tg, '👁 m\'entraîner à lire', !!ctx.settings.practice, v => { ctx.settings.practice = v; ctx.save(); const b = root.querySelector('.aa-verses'); if (b) b.classList.toggle('aa-practice', v); });
+  checkbox(tg2, '👁 m\'entraîner à lire', !!ctx.settings.practice, v => { ctx.settings.practice = v; ctx.save(); const b = root.querySelector('.aa-verses'); if (b) b.classList.toggle('aa-practice', v); });
   {
-    const lr = h(opt, 'label', 'aa-layout-row'); h(lr, 'span', null, 'Affichage des versets : ');
+    const lr = h(moreBox || opt, 'label', 'aa-layout-row'); h(lr, 'span', null, 'Affichage des versets : ');
     const sel = h(lr, 'select', 'dropdown aa-layout-sel');
     VERSE_LAYOUTS.forEach(([k, l]) => { const o = h(sel, 'option', null, l); o.value = k; });
     sel.value = ctx.settings.verseLayout || 'auto';

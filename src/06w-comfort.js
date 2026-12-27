@@ -52,6 +52,7 @@ function renderBookmarksPage(ctx, root, state, back) {
 
 /* ---------- Quoi de neuf (une seule fois après une mise à jour) ---------- */
 const WHATS_NEW = [
+  ['2.43.0', ['🌱 **Vue simple** : l\'Accueil ne montre plus que l\'essentiel (aujourd\'hui, ton parcours, reprendre ta lecture), et le menu est plus court. Rien n\'a disparu : touche « Tout afficher » en haut de l\'Accueil pour tout revoir.', '📗 **Lecture Warsh** : dans Coran, le bouton « Warsh » montre la sourate dans la lecture du Maroc, avec la belle écriture maghrébine du Complexe du roi Fahd (Médine).', '📖 **572 nouvelles définitions** : tous les mots qui reviennent 5 fois ou plus dans le Coran (1 425 mots) ont maintenant une explication en français avec un exemple.']],
   ['2.42.0', ['🧩 **Analyse de la phrase plus juste** : près de 2 800 mots du Coran mieux expliqués. Par exemple لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ (« Seigneur » décrit Allah, ce n\'est pas un complément du nom), قَالَ ٱلْحَوَارِيُّونَ (les apôtres sont le sujet de « dire »), لَآ إِلَٰهَ إِلَّا هُوَ, رَبِّ = « ô mon Seigneur », et les signes de pause du mushaf qui séparent les phrases.', '✅ **Cas corrigés** : 157 mots marqués « génitif » par erreur dans la source sont remis au bon cas (ex. وَعَمِلُوا۟ ٱلصَّٰلِحَٰتِ : accusatif, c\'est le complément).', '📖 **203 nouvelles définitions** dans le dictionnaire : tous les mots qui reviennent 10 fois ou plus dans le Coran ont maintenant une vraie explication en français.']],
   ['2.41.2', ['⌨️ Quand tu tapes de l\'arabe, le texte va de droite à gauche ; en français, de gauche à droite : dans tous les champs (recherche, dictionnaire, remarques…).']],
   ['2.41.1', ['🏠 Accueil : les boutons du bas (Réglages, visite guidée) ne sont plus coupés.']],
@@ -89,10 +90,11 @@ function ambianceAutoOf(S) { const A = S.ambAuto || {}; const hr = new Date().ge
 
 /* ---------- Accueil réglable ---------- */
 const HOME_BLOCKS = [['today', '☀️ Aujourd\'hui'], ['search', '🔎 Recherche'], ['path', '🧭 Ton parcours'], ['vod', '🌙 Verset du jour'], ['tiles', '🔥 Les trois chiffres'], ['todo', '📖 Reprendre ma lecture'], ['quran', '📖 Ce que tu comprends du Coran'], ['cal', '🗓️ Tes 12 dernières semaines']];
+const SIMPLE_HOME_HIDE = ['vod', 'tiles', 'quran', 'cal'];
 function homeLayout(ctx) {
   const H = ctx.settings.home || {}; const order = (H.order || []).filter(k => HOME_BLOCKS.some(b => b[0] === k));
   HOME_BLOCKS.forEach(([k]) => { if (!order.includes(k)) order.push(k); });
-  return { order, hidden: H.hidden || [] };
+  return { order, hidden: H.hidden || (simpleOn(ctx.settings) ? SIMPLE_HOME_HIDE : []) };
 }
 function renderHomeArrange(ctx, root, state, go) {
   const box = h(root, 'div', 'aa-home-arrange');

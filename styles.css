@@ -1403,6 +1403,21 @@ body.is-mobile .aa-root .aa-body, body.is-mobile .aa-root.aa-reading .aa-body { 
 .aa-root input[type="text"], .aa-root input[type="search"], .aa-root input:not([type]), .aa-root textarea { unicode-bidi: plaintext; text-align: start; }
 .aa-root input[dir="rtl"], .aa-root textarea[dir="rtl"] { text-align: right; }
 .aa-root input::placeholder, .aa-root textarea::placeholder { unicode-bidi: plaintext; }
+
+/* ---------- Lecture Warsh (2.43) ---------- */
+.aa-warsh-head { text-align: center; margin: 14px 0 4px; }
+.aa-warsh-title { font-weight: 600; color: var(--aa-soft, var(--text-muted)); }
+.aa-warsh { font-family: 'KFGQPC Warsh', 'Amiri Quran', serif; line-height: 2.25; padding: 6px 14px 10px; max-width: 900px; margin: 0 auto; }
+.aa-warsh-basmala { text-align: center; margin: 4px 0 10px; }
+.aa-warsh-text { text-align: justify; text-align-last: center; margin: 0; }
+.aa-warsh-num { font-family: 'KFGQPC Warsh', serif; color: var(--aa-gold, var(--text-accent)); }
+.aa-warsh-foot { text-align: center; padding: 8px 12px 150px; }
+.aa-warsh-foot .aa-pager { justify-content: center; margin-top: 8px; }
+
+/* Vue simple (2.43) */
+.aa-simple-line { margin-top: 2px; }
+.aa-qmore-tools { margin-top: 6px; }
+.aa-qmore-tools > summary { cursor: pointer; color: var(--text-muted); font-size: 0.9em; }
 /* généré par tools/palettes.js — ne pas modifier à la main */
 .aa-root.aa-amb-parchemin {
   --background-primary: #f1e3bf; --background-primary-alt: #ecdbb1; --background-secondary: #e9d6a9; --background-secondary-alt: #e2cc97;
