@@ -461,7 +461,7 @@ li.aa-rule-inline { list-style: none; border: none; background: none; }
 .aa-verse-tr { font-size: .92em; }
 .aa-vnum { font-size: .75em; }
 .aa-verse-tools .aa-btn { font-size: .8em; }
-@media (hover: hover) { .aa-verse-tools { opacity: .45; transition: opacity .15s; } .aa-verse:hover .aa-verse-tools, .aa-verse-focus .aa-verse-tools { opacity: 1; } }
+@media (hover: hover) { .aa-verse-tools { opacity: .75; transition: opacity .15s; } .aa-verse:hover .aa-verse-tools, .aa-verse-focus .aa-verse-tools { opacity: 1; } }
 .aa-verse-focus { background: var(--aa-soft); border-radius: var(--aa-radius-s); }
 .aa-w { padding: 0 2px; }
 .aa-w-sel { background: var(--aa-soft); outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
@@ -1418,6 +1418,19 @@ body.is-mobile .aa-root .aa-body, body.is-mobile .aa-root.aa-reading .aa-body { 
 .aa-simple-line { margin-top: 2px; }
 .aa-qmore-tools { margin-top: 6px; }
 .aa-qmore-tools > summary { cursor: pointer; color: var(--text-muted); font-size: 0.9em; }
+
+/* 2.44 : outils du verset plus nets, plus faciles à toucher */
+.aa-verse-tools .aa-btn { color: var(--text-normal); }
+.aa-verse-tools .aa-more > summary { font-size: .8em; }
+@media (hover: none) {
+  .aa-verse-tools .aa-btn, .aa-verse-tools .aa-more > summary { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+  .aa-tabs .aa-tab, .aa-subtab { min-height: 40px; }
+}
+.aa-warsh-play { align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.aa-warsh-verse { cursor: pointer; border-radius: 6px; transition: background .2s; }
+.aa-warsh-verse.aa-warsh-on { background: color-mix(in srgb, var(--interactive-accent) 16%, transparent); }
+.aa-warsh-tip { margin-bottom: 6px; }
+.aa-warsh-keep { margin: 8px 0; }
 /* généré par tools/palettes.js — ne pas modifier à la main */
 .aa-root.aa-amb-parchemin {
   --background-primary: #f1e3bf; --background-primary-alt: #ecdbb1; --background-secondary: #e9d6a9; --background-secondary-alt: #e2cc97;

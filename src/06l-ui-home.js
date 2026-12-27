@@ -211,7 +211,7 @@ function homeSearch(ctx, q) {
 function renderHomeSearch(ctx, root, state) {
   const box = h(root, 'div', 'aa-home-search');
   const inp = h(box, 'input', 'aa-input-line aa-hs-in'); inp.type = 'search';
-  inp.placeholder = '🔎 Chercher : un mot (كتاب, livre), une règle, une sourate (Yasin), un verset (2:255, Kursi)…';
+  inp.placeholder = (root.clientWidth || 1000) < 560 ? '🔎 Un mot, une sourate, un verset (2:255)…' : '🔎 Chercher : un mot (كتاب, livre), une règle, une sourate (Yasin), un verset (2:255, Kursi)…';
   inp.value = state.hq || '';
   const res = h(box, 'div', 'aa-hs-res');
   const row = (parent, ic, title, sub, go, ar) => { const r = h(parent, 'div', 'aa-hs-row'); h(r, 'span', 'aa-hs-ic', ic); const t = h(r, 'div', 'aa-hs-t'); const b = h(t, 'b', null, title); if (ar) { b.appendChild(document.createTextNode(' ')); arSpan(b, ar); } if (sub) h(t, 'div', 'aa-muted aa-small', sub); r.addEventListener('click', go); return r; };

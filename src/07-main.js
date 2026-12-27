@@ -319,6 +319,22 @@ function fillSettings(el, plugin, inObsidian, ctx) {
     new Setting(el).setName('Son gardé sur l\'appareil').setDesc('Le son des sourates que tu as gardées hors ligne (bouton dans l\'onglet Coran ou l\'Accueil).')
       .addButton(b => b.setButtonText('Effacer le son gardé').onClick(async () => { await p.dropAudio(); new Notice('Son effacé.'); }));
     h(el, 'h3', 'aa-set-h', 'Mes notes dans le coffre');
+    {
+      const last = s.backupAt ? new Date(s.backupAt).toLocaleDateString('fr-FR') : 'jamais';
+      new Setting(el).setName('💾 Copie de sécurité de mes progrès').setDesc('Une fois par semaine, l\'atelier copie tes progrès (cartes, leçons, écriture, signets, remarques) dans « ' + BACKUP_DIR + ' » de ce coffre. Les 6 dernières copies sont gardées. Dernière copie : ' + last + '.')
+        .addToggle(t => t.setValue(s.backup !== false).onChange(async v => { s.backup = v; await p.saveSettings(); }))
+        .addButton(b => b.setButtonText('Copier maintenant').onClick(async () => { try { const d = await backupNow(p); notify('💾 Progrès copiés (' + d + ').'); fillSettings(el, plugin, inObsidian, ctx); } catch (e) { notify('Copie impossible : ' + e.message); } }));
+      const rs = new Setting(el).setName('Revenir à une copie').setDesc('Remplace tes progrès actuels par ceux d\'une copie. Une copie de l\'état actuel est faite juste avant, pour pouvoir revenir en arrière.');
+      backupList(p.app).then(files => {
+        if (!files.length) { rs.setDesc('Aucune copie pour l\'instant.'); return; }
+        let pick = files[0];
+        rs.addDropdown(d => { files.forEach(f => d.addOption(f, f.replace(/^.*progres-/, '').replace('.json', ''))); d.setValue(pick).onChange(v => { pick = v; }); });
+        rs.addButton(b => b.setButtonText('Revenir à cette copie').onClick(async () => {
+          if (!window.confirm('Remplacer tes progrès actuels par la copie du ' + pick.replace(/^.*progres-/, '').replace('.json', '') + ' ?')) return;
+          try { const txt = await p.app.vault.adapter.read(pick); const data = JSON.parse(txt); await backupNow(p); p.settings = Object.assign({}, DEFAULT_SETTINGS, data); await p.saveSettings(); notify('Progrès remis comme le ' + pick.replace(/^.*progres-/, '').replace('.json', '') + '.'); if (p.refreshViews) p.refreshViews(); } catch (e) { notify('Impossible de lire cette copie : ' + e.message); }
+        }));
+      });
+    }
     new Setting(el).setName('Dossier de tes corrections').setDesc('Quand tu corriges ou complètes une explication, ta version est rangée ici. Le texte d\'origine du plugin n\'est jamais modifié.')
       .addText(t => t.setValue(s.fixFolder).onChange(async v => { s.fixFolder = v.trim() || DEFAULT_SETTINGS.fixFolder; await p.saveSettings(); }));
     new Setting(el).setName('Note de vocabulaire').setDesc('Le bouton « Ajouter à mon vocabulaire » ajoute une ligne au tableau de cette note.')
@@ -344,6 +360,30 @@ function fillSettings(el, plugin, inObsidian, ctx) {
   }
 }
 
+/* 2.44 : copie de sécurité des progrès dans le coffre, une fois par semaine (on garde les 6 dernières).
+ * C'est une simple copie sur cet appareil : rien n'est partagé ni envoyé. */
+const BACKUP_DIR = 'Atelier arabe/Sauvegardes';
+async function backupList(app) {
+  try { if (!(await app.vault.adapter.exists(BACKUP_DIR))) return []; const L = await app.vault.adapter.list(BACKUP_DIR); return L.files.filter(f => /progres-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse(); } catch (e) { return []; }
+}
+async function backupNow(plugin) {
+  const ad = plugin.app.vault.adapter;
+  if (!(await ad.exists('Atelier arabe'))) await ad.mkdir('Atelier arabe');
+  if (!(await ad.exists(BACKUP_DIR))) await ad.mkdir(BACKUP_DIR);
+  const d = new Date(); const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  plugin.settings.backupAt = Date.now();
+  await ad.write(BACKUP_DIR + '/progres-' + day + '.json', JSON.stringify(plugin.settings));
+  await plugin.saveData(plugin.settings);
+  const all = await backupList(plugin.app);
+  for (const f of all.slice(6)) { try { await ad.remove(f); } catch (e) { /* */ } }
+  return day;
+}
+async function backupMaybe(plugin) {
+  const S = plugin.settings; if (S.backup === false || plugin.fresh) return;
+  if (S.backupAt && Date.now() - S.backupAt < 7 * 864e5) return;
+  try { await backupNow(plugin); } catch (e) { /* pas grave : on réessaiera */ }
+}
+
 class AtelierArabePlugin extends Plugin {
   async onload() {
     const raw = await this.loadData(); this.fresh = !raw;
@@ -355,6 +395,7 @@ class AtelierArabePlugin extends Plugin {
     this.data = new QuranData(this.app, this.manifest.dir);
     fontEnv(this.app, this.manifest.dir); ensureFont(this.settings.arFont).catch(() => {});
     this.scanAudio();
+    this.app.workspace.onLayoutReady(() => setTimeout(() => backupMaybe(this), 15000));
     notify = (m) => new Notice(m);
     this.registerView(VIEW_TYPE, leaf => new AtelierView(leaf, this));
     this.addRibbonIcon('languages', 'Atelier arabe', () => this.openView());

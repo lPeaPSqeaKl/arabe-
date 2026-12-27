@@ -50,3 +50,5 @@ Les voyelles et les signes sont posés à la toute fin, une fois le mot fini (pr
 
 ## Lecture Warsh (Coran › 📗 Warsh)
 Le texte du Coran selon la lecture de **Warsh ʿan Nāfiʿ** (celle du Maroc et du Maghreb) et sa police « KFGQPC Warsh Uthmanic Script » (version 10) viennent du **Complexe du roi Fahd pour l'impression du Coran** (Médine), [qurancomplex.gov.sa](https://qurancomplex.gov.sa/en/techquran/dev/), par la copie publiée sur GitHub : [thetruetruth/quran-data-kfgqpc](https://github.com/thetruetruth/quran-data-kfgqpc). Le texte n'est pas modifié : il est seulement rangé par sourate (`data/warsh/001.json` … `114.json`, 6 214 versets, numérotation de Médine propre au Warsh) par `tools/build-warsh.js`, et la police est incluse dans `data/fonts/warsh.css`. Le texte Warsh n'a pas d'analyse mot par mot : celle de l'Atelier reste celle du texte Ḥafṣ.
+
+La récitation Warsh (ʿAbd al-Bāsiṭ ʿAbd aṣ-Ṣamad, Ibrāhīm al-Dawsarī, Yāsīn al-Jazāʾirī) vient d'[everyayah.com](https://everyayah.com) : elle est écoutée en ligne, rien n'est copié dans le plugin.

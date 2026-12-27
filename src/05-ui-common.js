@@ -665,7 +665,7 @@ async function renderVerses(ctx, container, surahN, from, to, opts) {
     btn(tools, '🧩 Analyse de la phrase', () => {
       if (structBox.firstChild) { clear(structBox); return; }
       renderIrab(ctx, structBox, words, [surahN, vn], { onWord: wi => spans[wi].click() });
-    }, 'aa-btn-quiet');
+    }, 'aa-btn-quiet aa-vt-keep');
     if (ctx.settings.audio !== false) btn(tools, '▶ Écouter le verset', () => playVerse(surahN, vn), 'aa-btn-quiet aa-vt-keep');
     box.dataset.verse = String(vn);
     {
@@ -674,7 +674,7 @@ async function renderVerses(ctx, container, surahN, from, to, opts) {
       bm.title = 'Garder ce verset dans « Mes signets » (en haut de l\'onglet Coran)';
     }
     const vText = () => words.map(wordText).join(' ') + '\n' + tokens.join(' ') + '\n« ' + v[0] + ' » (' + info[1] + ' ' + surahN + ':' + vn + ')';
-    btn(tools, canShare() ? '↗ Partager' : 'Copier le verset', () => shareText(vText(), info[1] + ' ' + surahN + ':' + vn), 'aa-btn-quiet');
+    btn(moreMenu(tools), canShare() ? '↗ Partager' : '📋 Copier le verset', () => shareText(vText(), info[1] + ' ' + surahN + ':' + vn), 'aa-btn-quiet');
     { let simBox = null; btn(moreMenu(tools), '🔁 Versets qui se ressemblent', () => { if (simBox) { simBox.remove(); simBox = null; return; } simBox = h(document.createElement('div'), 'div', 'aa-sim-wrap'); tools.parentNode.insertBefore(simBox, tools.nextSibling); renderSimilar(ctx, simBox, surahN, vn).catch(() => {}); }, 'aa-btn-quiet'); }
     btn(moreMenu(tools), '🖼 Image à partager', () => openVerseImage(ctx, surahN, vn), 'aa-btn-quiet');
     if (ctx.openTab) btn(moreMenu(tools), '🧠 Apprendre par cœur', () => ctx.openTab('coran', { hifz: { s: surahN, v: vn, level: 0 } }), 'aa-btn-quiet');
@@ -684,7 +684,7 @@ async function renderVerses(ctx, container, surahN, from, to, opts) {
     const noteBox = h(box, 'div', 'aa-vnote' + (notes[key] ? '' : ' aa-hidden'));
     const paintNote = () => { clear(noteBox); noteBox.classList.toggle('aa-hidden', !(S.verseNotes || {})[key]); if ((S.verseNotes || {})[key]) { h(noteBox, 'span', 'aa-vnote-ic', '📝 '); noteBox.appendChild(document.createTextNode(S.verseNotes[key])); } };
     paintNote();
-    btn(tools, notes[key] ? '📝 Ma remarque' : '📝 Remarque', ev => {
+    btn(notes[key] ? tools : moreMenu(tools), notes[key] ? '📝 Ma remarque' : '📝 Remarque', ev => {
       if (box.querySelector('.aa-vnote-edit')) return;
       const ed = h(document.createElement('div'), 'div', 'aa-vnote-edit'); box.insertBefore(ed, noteBox.nextSibling);
       const ta = h(ed, 'textarea', 'aa-vnote-ta'); ta.rows = 3; ta.placeholder = 'Ta remarque sur ce verset (un mot appris, une question, un souvenir…)'; ta.value = (S.verseNotes || {})[key] || '';
