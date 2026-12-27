@@ -231,7 +231,7 @@ async function renderLessonQuestion(ctx, box, state, L, root) {
     mdText(box, 'div', 'aa-quiz-q', P.q);
     const [s, v] = P.r.split(':').map(Number);
     const d = await ctx.data.surah(s); const vv = d.v[v - 1]; const words = vv[2];
-    IRAB_LEMMAS = ctx.data.lemmas; const res = analyseIrab(words);
+    IRAB_LEMMAS = ctx.data.lemmas; const res = analyseIrab(words, [s, v]);
     const info = words.map((w, wi) => { const x = irabWordInfo(w); return { words, wi, f: x.f, x, st: x.st, r: res[wi], root: x.st.seg[3] >= 0 ? (ctx.data.lemmas[x.st.seg[3]] || [])[3] || '' : '' }; });
     const goodSet = info.filter(i => { try { return P.test(i); } catch (e) { return false; } }).map(i => i.wi);
     const line = h(box, 'div', 'aa-verse-ar aa-find'); line.setAttribute('dir', 'rtl'); line.style.fontSize = ctx.settings.arSize + 'px';

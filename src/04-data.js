@@ -62,14 +62,14 @@ class QuranData {
     if (this.surahs) return;
     await this.ensureData(progress);
     const [s, l] = await Promise.all([this.readJSON('surahs.json'), this.readJSON('lemmas.json')]);
-    applyLemmaFix(l);
+    applyLemmaFix(l); applyLemmaDefs(l);
     this.surahs = s; this.lemmas = l;
     this.byRoot = new Map();
     l.forEach((x, i) => { if (x[3]) { if (!this.byRoot.has(x[3])) this.byRoot.set(x[3], []); this.byRoot.get(x[3]).push(i); } });
   }
   async surah(n) {
     if (this.cache.has(n)) return this.cache.get(n);
-    const d = await this.readJSON('s/' + String(n).padStart(3, '0') + '.json');
+    const d = applyCaseFix(n, await this.readJSON('s/' + String(n).padStart(3, '0') + '.json'));
     this.cache.set(n, d);
     return d;
   }

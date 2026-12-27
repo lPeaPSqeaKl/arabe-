@@ -116,20 +116,26 @@ function irabWordInfo(word) {
   return { st, f: st.f, pre, suf, det, prep, conj, voc, pron };
 }
 
-function analyseIrab(words) {
+function analyseIrab(words, ref) {
   const N = words.length;
+  /* signes de pause du mushaf (ۖ ۗ ۚ ۘ) : une nouvelle phrase commence après eux */
+  const rk = Array.isArray(ref) ? ref.slice(0, 2).join(':') : (ref || '');
+  const pauseAt = new Set(((typeof PAUSES !== 'undefined' && rk && PAUSES[rk]) || []).filter(m => 'ۖۗۚۘ'.includes(m[1])).map(m => m[0]));
+  let segStart = 0;
   const W = words.map(irabWordInfo);
   const out = W.map((x, i) => ({ i, key: 'noun', head: -1, guess: false, notes: [], att: [], group: null, mark: irabMark(words[i], x.f, x.st.seg[0]) }));
   const set = (i, key, head, guess, note) => { out[i].key = key; out[i].head = head === undefined ? -1 : head; out[i].guess = !!guess; if (note) out[i].notes.push(note); };
+  /* nom propre (sauf ٱلْقُرْءَان, qui se comporte comme un nom commun : قُرْءَانَ ٱلْفَجْرِ) */
+  const isPN = j => W[j].f.sub === 'PN' && lemRoot(W[j]) !== 'قرأ';
   const isDef = i => { const x = W[i]; return x.det || x.f.sub === 'PN' || x.pron.length > 0 || ['PRON', 'DEM', 'REL'].includes(x.f.sub); };
-  const newClause = () => ({ verb: -1, vSubj: false, vPass: false, vObj: false, inna: -1, innaIsm: -1, innaKh: false, kana: -1, kanaIsm: -1, kanaKh: false, mub: -1, kh: false, khMuq: -1, muakh: false, voc: false, illa: false, rel: false, nats: [] });
+  const newClause = () => ({ verb: -1, vSubj: false, vPass: false, vObj: false, inna: -1, innaLa: false, innaIsm: -1, innaKh: false, kana: -1, kanaIsm: -1, kanaKh: false, mub: -1, kh: false, khMuq: -1, muakh: false, voc: false, illa: false, rel: false, nats: [] });
   let C = newClause();
   let pendingPrep = -1, conjFlag = false, lastNom = -1, qawl = false;
   const groups = [];
 
   const finalize = () => {
     if (C.mub >= 0 && !C.kh) {
-      const n = C.nats.filter(j => out[j].head === C.mub).pop();
+      const n = C.nats.filter(j => out[j].head === C.mub && (W[j].det || W[j].f.sub === 'PN')).pop();
       if (n !== undefined) { set(n, 'khabar', C.mub, true, R('Comme la phrase n\'a pas d\'autre attribut, ce mot défini est l\'attribut : « X **est** Y ».')); C.kh = true; }
     }
     if (C.khMuq >= 0 && !C.muakh) {
@@ -140,9 +146,23 @@ function analyseIrab(words) {
   };
   const boundary = () => { finalize(); C = newClause(); pendingPrep = -1; };
 
-  const groupRole = (p) => {
+  /* « لَا إِلَٰهَ إِلَّا هُوَ » : le mot après إِلَّا remplace « aucun dieu » ; l'attribut de لَا est sous-entendu */
+  const laIlla = (i) => {
+    if (!(C.illa === 'EXP' && C.innaLa && C.innaIsm >= 0 && !C.innaKh)) return false;
+    set(i, 'badal', C.innaIsm, true, R('Après لَا … إِلَّا : ce mot **remplace** « aucun … » (c\'est l\'exception). L\'attribut de لَا est **sous-entendu** (« il n\'y a aucun dieu [qui existe vraiment] sauf … »).'));
+    C.innaKh = true; C.illa = false; return true;
+  };
+  const restrict = (i) => { if (C.illa === 'RES') { out[i].notes.push(R('Après إِلَّا de **restriction** (« ne … que ») : le mot garde sa fonction normale dans la phrase.')); C.illa = false; } };
+  const groupRole = (p, last) => {
     // fonction d'un groupe « préposition + nom » (jār wa majrūr)
     const g = { key: 'taalluq', head: -1, text: '' };
+    const n1 = last + 1 < N ? W[last + 1] : null;
+    const innerSubj = n1 && n1.f.pos === 'N' && n1.f.cas === 'NOM' && n1.f.indef && !n1.prep && !n1.conj;
+    if (C.verb < 0 && C.mub >= 0 && !C.kh && innerSubj) {
+      g.key = 'khabarMuq'; C.kh = true; C.khMuq = p;
+      g.text = R('Le groupe vient **en tête** d\'une petite phrase (« à eux, un pardon ») ; cette petite phrase entière est l\'**attribut** de ' + wordText(words[C.mub]) + '.');
+      out[p].group = g; groups.push(p); return;
+    }
     if (C.verb >= 0) { g.head = C.verb; g.text = R('Le groupe « préposition + nom » complète le **verbe** (il dit où, à qui, par quoi…).'); }
     else if (C.mub >= 0 && !C.kh) { g.key = 'khabar'; g.head = C.mub; C.kh = true; g.text = R('Le groupe « préposition + nom » est l\'**attribut** (khabar) : il dit ce qu\'on affirme du sujet.'); }
     else if (C.inna >= 0 && C.innaIsm >= 0 && !C.innaKh) { g.key = 'khabarInna'; g.head = C.innaIsm; C.innaKh = true; g.text = R('Le groupe « préposition + nom » est l\'**attribut de inna**.'); }
@@ -155,14 +175,24 @@ function analyseIrab(words) {
 
   for (let i = 0; i < N; i++) {
     const x = W[i]; const f = x.f; const o = out[i];
+    if (i > 0 && pauseAt.has(i)) { boundary(); conjFlag = false; qawl = false; segStart = i; }
     // éléments collés
     x.pre.forEach(p => {
       const r = segmentRole(p.s, p.k, words[i]);
       o.att.push({ ar: p.s[0], label: r.label, text: r.text });
     });
     if (isInitials(words[i])) { set(i, 'inl'); boundary(); continue; }
-    if (qawl && f.pos !== 'V') { boundary(); o.notes.push(R('Après « dire », une **nouvelle phrase** commence : ce qui est dit.')); }
-    qawl = false;
+    if (qawl === 'after') {
+      const keep = f.pos === 'N' && ((f.cas === 'GEN' && !x.prep) || (f.cas === 'NOM' && (x.det || f.sub === 'ADJ') && !['PRON', 'DEM', 'REL'].includes(f.sub)));
+      if (f.pos === 'N' && f.sub === 'REL') qawl = false;
+      else if (!keep) { qawl = false; boundary(); o.notes.push(R('Après « dire » et son sujet, une **nouvelle phrase** commence : ce qui est dit.')); }
+    }
+    // après « dire » : le sujet du verbe peut venir d'abord (قَالَ مُوسَىٰ …), puis ce qui est dit
+    const qawlSubj = qawl === true && f.pos === 'N' && f.cas === 'NOM' && C.verb >= 0 && !C.vSubj && !x.prep && !['PRON', 'DEM', 'REL'].includes(f.sub)
+      && !x.pron.some(p => /^1/.test(p.g.person || '')) /* « mon Seigneur… » : c'est déjà ce qui est dit */
+      && !(!x.det && /ِ$/.test(lastVowel(x.st.seg[0]).t)) /* رَبِّ = « ô mon Seigneur » */;
+    if (qawl === true && f.pos !== 'V' && !qawlSubj) { boundary(); o.notes.push(R('Après « dire », une **nouvelle phrase** commence : ce qui est dit.')); }
+    if (qawl === true) qawl = qawlSubj ? 'after' : false;
     const hostAtt = (key, text) => x.pron.forEach(p => o.att.push({ ar: p.s[0], label: IRAB_ROLES[key][2], key, text }));
     if (x.conj) conjFlag = true;
     if (x.pre.some(p => ['REM', 'RSLT', 'SUP', 'CAUS', 'CIRC'].includes(p.g.tags[0]))) boundary();
@@ -171,14 +201,15 @@ function analyseIrab(words) {
       const sub = f.sub;
       if (sub === 'P') {
         set(i, 'jar');
-        if (x.pron.length) { hostAtt('majrur', R('pronom au génitif après la préposition (majrūr)')); groupRole(i); }
+        if (x.pron.length) { hostAtt('majrur', R('pronom au génitif après la préposition (majrūr)')); groupRole(i, i); }
         else pendingPrep = i;
       } else if (f.fam === 'إِنّ' || sub === 'ACC') {
         boundary(); set(i, 'inna'); C.inna = i;
+        if (/^لَا/.test(x.st.seg[0])) C.innaLa = true;
         if (/^لَا/.test(x.st.seg[0])) o.notes.push(R('لَا de **négation absolue** : « il n\'y a aucun … » ; elle agit comme إِنَّ (nom à l\'accusatif sans tanwīn).'));
         if (x.pron.length) { hostAtt('ismInna', R('pronom collé : c\'est le nom de inna')); C.innaIsm = i; }
       } else if (sub === 'CONJ') { set(i, 'harf'); conjFlag = true; }
-      else if (sub === 'EXP' || sub === 'RES') { set(i, 'harf'); C.illa = true; }
+      else if (sub === 'EXP' || sub === 'RES') { set(i, 'harf'); C.illa = sub; }
       else if (sub === 'VOC') { set(i, 'harf'); C.voc = true; }
       else {
         if (['COND', 'SUB', 'REM', 'INC', 'SUR', 'EXL'].includes(sub)) boundary();
@@ -222,18 +253,24 @@ function analyseIrab(words) {
     const conjHere = conjFlag && !x.prep;
     let done = false;
 
+    if ((x.prep || pendingPrep >= 0) && C.illa) { if (C.illa === 'RES') restrict(i); C.illa = false; }
     if (x.prep) {
       set(i, 'majrur', -1, false, R('Il est au génitif à cause de la préposition ' + x.prep.s[0] + ' collée devant lui.'));
-      groupRole(i); done = true;
+      groupRole(i, i); done = true;
     } else if (pendingPrep >= 0 && (cas === 'GEN' || !cas)) {
-      set(i, 'majrur', pendingPrep); groupRole(pendingPrep); pendingPrep = -1; done = true;
+      set(i, 'majrur', pendingPrep); groupRole(pendingPrep, i); pendingPrep = -1; done = true;
     } else if (sub === 'REL') {
-      set(i, 'rel', p1 >= 0 ? p1 : -1, true); C.rel = true; done = true;
-      if (p1 >= 0) o.notes.push(R('Il dépend de ' + wordText(words[p1]) + ' : « ' + wordText(words[p1]) + ' … **qui / que** … ».'));
-      if (C.verb >= 0 && !C.vSubj) { o.notes.push(R('Ici, le relatif et sa phrase servent de **sujet** au verbe.')); C.vSubj = true; }
+      let relPrev = -1; if (conjHere) for (let k = i - 1; k >= segStart; k--) if (W[k].f.sub === 'REL' && !W[k].prep) { relPrev = k; break; }
+      const relHead = p1 >= 0 && W[p1].f.sub !== 'PRON' && p1 >= segStart && relPrev < 0 ? p1 : -1;
+      if (relPrev >= 0) { set(i, 'matuf', relPrev, false, R('Relié par « et » au relatif ' + wordText(words[relPrev]) + ' : « ce qui … **et ce qui** … ».')); C.rel = true; done = true; }
+      else { set(i, 'rel', relHead, true); C.rel = true; done = true; }
+      if (relPrev < 0 && relHead >= 0) o.notes.push(R('Il dépend de ' + wordText(words[relHead]) + ' : « ' + wordText(words[relHead]) + ' … **qui / que** … ».'));
+      if (relPrev >= 0) { /* même fonction que le premier relatif */ }
+      else if (C.verb >= 0 && !C.vSubj) { o.notes.push(R('Ici, le relatif et sa phrase servent de **sujet** au verbe.')); C.vSubj = true; }
       else if (C.verb >= 0 && !C.vObj) { o.notes.push(R('Ici, le relatif et sa phrase servent de **complément** au verbe.')); C.vObj = true; }
       else if (C.inna >= 0 && C.innaIsm < 0) { o.notes.push(R('Ici, le relatif est le **nom de inna** (« ceux qui… »).')); C.innaIsm = i; }
-      else if (C.mub < 0 && C.verb < 0 && !conjHere && p1 < 0) { o.notes.push(R('Ici, le relatif ouvre la phrase : c\'est le **sujet** (« ceux qui… »).')); C.mub = i; }
+      else if (C.khMuq >= 0 && !C.muakh) { o.notes.push(R('Ici, le relatif est le **sujet placé après** le groupe en tête (« à Lui appartient **ce qui** est… »).')); out[i].key = 'mubtadaMuakh'; out[i].head = C.khMuq; C.muakh = true; }
+      else if (C.mub < 0 && C.verb < 0 && !conjHere && relHead < 0) { o.notes.push(R('Ici, le relatif ouvre la phrase : c\'est le **sujet** (« ceux qui… »).')); C.mub = i; }
     } else if (sub === 'PRON' && /^إيا/.test(x.st.seg[0].replace(/[ً-ْٰ]/g, ''))) {
       let v = -1; for (let j = i + 1; j < N; j++) if (W[j].f.pos === 'V') { v = j; break; }
       set(i, 'maful', v, false, R('إِيَّا + pronom : complément d\'objet **placé avant le verbe** pour insister (« c\'est Toi que… »).'));
@@ -252,10 +289,13 @@ function analyseIrab(words) {
 
     if (sub === 'PRON' || sub === 'DEM') {
       if (conjHere && (C.kh || C.innaKh || (C.verb >= 0 && C.vSubj))) boundary();
+      if (laIlla(i)) { lastNom = i; conjFlag = false; continue; }
+      if (sub === 'DEM' && /^أول[ـ]?ئ/.test(x.st.seg[0].replace(/[^ء-ي]/g, '')) && C.verb >= 0 && !x.prep && !C.illa) { boundary(); o.notes.push(R('« ceux-là » ouvre une **nouvelle phrase** : il reprend ceux dont on vient de parler.')); }
+      restrict(i);
+      if (C.illa === 'EXP' && !(C.inna >= 0 && C.innaIsm >= 0 && !C.innaKh && i + 1 < N && W[i + 1].f.cas === 'NOM')) { set(i, 'mustathna', -1, true); C.illa = false; lastNom = i; conjFlag = false; continue; }
       if (C.mub < 0 && C.verb < 0 && C.inna < 0 && C.khMuq < 0) { set(i, 'mubtada'); C.mub = i; }
       else if ((C.inna >= 0 && C.innaIsm >= 0 && !C.innaKh) || (C.mub >= 0 && !C.kh && i + 1 < N && W[i + 1].f.cas === 'NOM' && W[i + 1].det)) set(i, 'fasl', -1, true);
       else if (C.mub >= 0 && !C.kh) { set(i, 'khabar', C.mub, true); C.kh = true; }
-      else if (C.illa) { set(i, 'mustathna', -1, true); C.illa = false; }
       else if (C.verb >= 0 && !C.vSubj) { set(i, 'fail', C.verb, true); C.vSubj = true; }
       else if (C.khMuq >= 0 && !C.muakh) { set(i, 'mubtadaMuakh', C.khMuq, true); C.muakh = true; }
       else set(i, 'noun');
@@ -265,8 +305,8 @@ function analyseIrab(words) {
     const looksAdj = sub === 'ADJ' || ((sub === 'ACT_PCPL' || sub === 'PASS_PCPL') && cas);
     let mHead = -1;
     if (conjHere) {
-      for (let k = i - 1; k >= 0; k--) if (W[k].f.pos === 'N' && W[k].f.cas === cas && out[k].key !== 'mudafIlayh') { mHead = firstOf(k); break; }
-      if (mHead < 0) for (let k = i - 1; k >= 0; k--) if (W[k].f.pos === 'N' && W[k].f.cas === cas) { mHead = k; break; }
+      for (let k = i - 1; k >= segStart; k--) if (W[k].f.pos === 'N' && W[k].f.cas === cas && out[k].key !== 'mudafIlayh') { mHead = firstOf(k); break; }
+      if (mHead < 0) for (let k = i - 1; k >= segStart; k--) if (W[k].f.pos === 'N' && W[k].f.cas === cas) { mHead = k; break; }
     }
     if (C.voc && cas) { set(i, 'munada', -1, false); C.voc = false; }
     else if (mHead >= 0) set(i, 'matuf', mHead, false, R('Relié par « et » : il prend **le même cas** que ' + wordText(words[mHead]) + '.'));
@@ -276,12 +316,21 @@ function analyseIrab(words) {
       set(i, kind, head, kind === 'badal', R('Il suit ' + wordText(words[head]) + ' et le copie : **même cas, même défini/indéfini**' + (kind === 'nat' ? ', même genre et même nombre.' : '.')));
       if (out[head].key === 'mubtada' || head === C.mub) C.nats.push(i);
     }
+    else if (cas === 'GEN' && p1 >= 0 && sameCase(p1) && (isPN(p1) || W[p1].det) && !x.f.indef && (x.pron.length || (i + 1 < N && W[i + 1].f.pos === 'N' && W[i + 1].f.cas === 'GEN' && !W[i + 1].prep))) {
+      const head = out[p1].key === 'nat' && out[p1].head >= 0 ? out[p1].head : p1;
+      set(i, isPN(p1) ? 'nat' : 'badal', head, true, R('Il suit ' + wordText(words[head]) + ' au **même cas** et le décrit : il est défini parce qu\'il est lui-même suivi d\'un complément du nom (ex. لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ « à Allah, Seigneur des mondes »). Un nom propre comme ٱللَّه ne peut pas avoir de complément du nom.'));
+    }
     else if (cas === 'GEN') {
-      if (p1 >= 0 && !W[p1].det && !W[p1].f.indef && !W[p1].pron.length && !['PRON', 'DEM', 'REL'].includes(W[p1].f.sub) && W[p1].f.pos === 'N') {
+      if (p1 >= 0 && !W[p1].det && !W[p1].f.indef && !W[p1].pron.length && !['PRON', 'DEM', 'REL'].includes(W[p1].f.sub) && !isPN(p1) && W[p1].f.pos === 'N') {
         set(i, 'mudafIlayh', p1, false, R('**Annexion** (iḍāfa) : ' + wordText(words[p1]) + ' (sans ال ni tanwīn) + ce mot au génitif = « ' + (W[p1].st.seg[3] >= 0 ? '…' : '') + ' de … ».'));
       } else set(i, 'noun', -1, true, R('Génitif sans préposition juste avant : il complète ou précise un mot plus haut (souvent la suite du verset précédent).'));
     }
+    else if (cas === 'NOM' && laIlla(i)) { /* fait */ }
+    else if ((cas === 'NOM' || cas === 'ACC') && !x.det && lemRoot(x) === 'ربب' && x.pron.length === 1 && x.pron[0].s[0] === '' && /^1/.test(x.pron[0].g.person || '')) {
+      set(i, 'munada', -1, false, R('رَبِّ = « ô mon Seigneur ! » : on appelle Allah. Le يَا (« ô ») et le ي de « mon » sont **sous-entendus** ; la kasra qui reste rappelle le ي. Celui qu\'on appelle, suivi d\'un complément, est à l\'**accusatif** (sa voyelle ne se voit pas, à cause du ي).'));
+    }
     else if (cas === 'NOM') {
+      restrict(i);
       if (C.verb >= 0 && !C.vSubj) { set(i, C.vPass ? 'naib' : 'fail', C.verb); C.vSubj = true; if (C.kana === C.verb) { o.key = 'ismKana'; C.kanaIsm = i; } }
       else if (C.kana >= 0 && C.kanaIsm < 0) { set(i, 'ismKana', C.kana); C.kanaIsm = i; }
       else if (C.inna >= 0 && C.innaIsm >= 0 && !C.innaKh) { set(i, 'khabarInna', C.innaIsm); C.innaKh = true; }
@@ -293,7 +342,9 @@ function analyseIrab(words) {
     }
     else if (cas === 'ACC') {
       if (C.inna >= 0 && C.innaIsm < 0) { set(i, 'ismInna', C.inna); C.innaIsm = i; }
-      else if (C.illa) { set(i, 'mustathna'); C.illa = false; }
+      else if (C.illa === 'EXP') { set(i, 'mustathna'); C.illa = false; }
+      else if (C.illa === 'RES' && C.verb < 0 && C.kana < 0) { set(i, 'mustathna', -1, true); C.illa = false; }
+      else if (C.illa === 'RES' && C.verb >= 0) { restrict(i); set(i, 'maful', C.verb, C.vObj); C.vObj = true; }
       else if (C.kana >= 0 && !C.kanaKh) { set(i, 'khabarKana', C.kana); C.kanaKh = true; }
       else if (sub === 'T' || sub === 'LOC') set(i, 'zarf', C.verb, false);
       else if (C.verb >= 0 && !x.det && W[C.verb].st.seg[3] >= 0 && x.st.seg[3] >= 0 && lemRoot(W[C.verb]) && lemRoot(W[C.verb]) === lemRoot(x) && (sub === 'VN' || !sub)) set(i, 'mutlaq', C.verb, false, R('Nom verbal de la **même racine** que le verbe : il renforce l\'action (« il frappa une frappe » = il frappa fort).'));

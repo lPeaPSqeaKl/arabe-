@@ -723,7 +723,7 @@ function renderIrab(ctx, el, words, ref, opts) {
   if (ref) useMark(ctx, 'irab', Array.isArray(ref) ? ref.slice(0, 2).join(':') : ref);
   opts = opts || {};
   IRAB_LEMMAS = ctx.data.lemmas;
-  const res = analyseIrab(words);
+  const res = analyseIrab(words, ref);
   const kind = sentenceKind(words);
   if (kind) mdText(el, 'p', 'aa-why', kind);
   const wrap = h(el, 'div', 'aa-irab-wrap');

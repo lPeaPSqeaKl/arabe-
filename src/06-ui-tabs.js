@@ -898,7 +898,7 @@ async function makeQuestion(ctx, state) {
       const d = await data.surah(r[0]); const v = d.v[r[1] - 1]; if (!v) continue;
       const words = v[2]; const wi = r[2] - 1; const w = words[wi]; if (!w) continue;
       const f = stemOf(w).f;
-      const ok = state.qtype === 'sens' || (state.qtype === 'role' && roleOk(ctx, words, wi)) || (state.qtype === 'case' && f.pos === 'N' && f.cas && !['PRON', 'DEM', 'REL'].includes(f.sub)) || (state.qtype === 'mood' && f.pos === 'V' && f.mood);
+      const ok = state.qtype === 'sens' || (state.qtype === 'role' && roleOk(ctx, words, wi, r)) || (state.qtype === 'case' && f.pos === 'N' && f.cas && !['PRON', 'DEM', 'REL'].includes(f.sub)) || (state.qtype === 'mood' && f.pos === 'V' && f.mood);
       if (!ok) continue;
       return buildWordQuestion(ctx, state, words, wi, r, v);
     }
@@ -915,7 +915,7 @@ async function makeQuestion(ctx, state) {
       if (state.qtype === 'mood' && f.pos === 'V' && f.mood) cands.push(wi);
       if (state.qtype === 'sens' && stemOf(w).seg[3] >= 0 && data.lemmas[stemOf(w).seg[3]][4]) cands.push(wi);
     });
-    if (state.qtype === 'role') { IRAB_LEMMAS = data.lemmas; analyseIrab(words).forEach(r => { if (IRAB_SURE.includes(r.key) && !r.guess) cands.push(r.i); }); }
+    if (state.qtype === 'role') { IRAB_LEMMAS = data.lemmas; analyseIrab(words, [s, vi + 1]).forEach(r => { if (IRAB_SURE.includes(r.key) && !r.guess) cands.push(r.i); }); }
     if (!cands.length) continue;
     const wi = cands[rnd(cands.length)];
     return buildWordQuestion(ctx, state, words, wi, [s, vi + 1, wi + 1], v);
@@ -936,7 +936,7 @@ function buildWordQuestion(ctx, state, words, wi, ref, v) {
       return Object.assign(base, { prompt: 'Ce verbe au présent est à quel mode ? Regarde sa fin et le mot juste avant.', options: keys.map(k => MOODS[k].fr + ' — ' + MOODS[k].sign), answer: keys.indexOf(st.f.mood), explain: e.why });
     }
     if (state.qtype === 'role') {
-      IRAB_LEMMAS = data.lemmas; const res = analyseIrab(words); const r = res[wi];
+      IRAB_LEMMAS = data.lemmas; const res = analyseIrab(words, ref); const r = res[wi];
       const keys = shuffle([r.key, ...shuffle(IRAB_SURE.filter(k => k !== r.key && !(k.startsWith('khabar') && r.key.startsWith('khabar')))).slice(0, 3)]);
       return Object.assign(base, { prompt: 'Quel est le rôle (la fonction) du mot surligné dans la phrase ?', options: keys.map(k => irabRoleName(k).split(' ‖ ')[0] + ' — ' + IRAB_ROLES[k][2]), answer: keys.indexOf(r.key), explain: [irabSentence(words, res, wi)].concat(r.notes).concat(r.mark ? ['**Marque :** ' + r.mark + '.'] : []) });
     }
@@ -948,7 +948,7 @@ function buildWordQuestion(ctx, state, words, wi, ref, v) {
   return makePhraseQuestion();
 }
 
-function roleOk(ctx, words, wi) { IRAB_LEMMAS = ctx.data.lemmas; const r = analyseIrab(words)[wi]; return IRAB_SURE.includes(r.key) && !r.guess; }
+function roleOk(ctx, words, wi, ref) { IRAB_LEMMAS = ctx.data.lemmas; const r = analyseIrab(words, ref)[wi]; return IRAB_SURE.includes(r.key) && !r.guess; }
 function corruptEnding(ar) {
   const swaps = { 'ُ': 'َ', 'َ': 'ِ', 'ِ': 'ُ', 'ٌ': 'ًا', 'ٍ': 'ٌ' };
   const m = ar.match(/([ًٌٍَُِ])(ا?)$/);
